@@ -1061,15 +1061,17 @@ mod tests {
         .unwrap();
         settlement_executions::upsert(
             &mut db,
-            auction_id,
-            solver,
-            solution_uid,
-            start_timestamp,
-            5,
-            deadline_block,
-            chrono::Utc::now(),                          // end_timestamp
-            6,                                           // end_block
-            "driver failed: FailedToSubmit".to_string(), // non-success outcome
+            &settlement_executions::Upsert {
+                auction_id,
+                solver,
+                solution_uid,
+                start_timestamp,
+                start_block: 5,
+                deadline_block,
+                end_timestamp: chrono::Utc::now(),
+                end_block: 6,
+                outcome: "driver failed: FailedToSubmit".to_string(),
+            },
         )
         .await
         .unwrap();
@@ -1130,15 +1132,17 @@ mod tests {
         // End write first: creates the row on its own.
         settlement_executions::upsert(
             &mut db,
-            auction_id,
-            solver,
-            solution_uid,
-            start_timestamp,
-            5,
-            10,
-            chrono::Utc::now(),
-            6,
-            "driver failed: FailedToSubmit".to_string(),
+            &settlement_executions::Upsert {
+                auction_id,
+                solver,
+                solution_uid,
+                start_timestamp,
+                start_block: 5,
+                deadline_block: 10,
+                end_timestamp: chrono::Utc::now(),
+                end_block: 6,
+                outcome: "driver failed: FailedToSubmit".to_string(),
+            },
         )
         .await
         .unwrap();

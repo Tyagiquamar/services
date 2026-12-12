@@ -994,24 +994,26 @@ impl Persistence {
 
         database::settlement_executions::upsert(
             &mut ex,
-            event.auction_id,
-            ByteArray(event.solver.0.0),
-            event
-                .solution_uid
-                .try_into()
-                .context("solution uid overflow")?,
-            event.start_timestamp,
-            event
-                .start_block
-                .try_into()
-                .context("start block overflow")?,
-            event
-                .deadline_block
-                .try_into()
-                .context("deadline block overflow")?,
-            event.end_timestamp,
-            event.end_block.try_into().context("end block overflow")?,
-            event.outcome,
+            &database::settlement_executions::Upsert {
+                auction_id: event.auction_id,
+                solver: ByteArray(event.solver.0.0),
+                solution_uid: event
+                    .solution_uid
+                    .try_into()
+                    .context("solution uid overflow")?,
+                start_timestamp: event.start_timestamp,
+                start_block: event
+                    .start_block
+                    .try_into()
+                    .context("start block overflow")?,
+                deadline_block: event
+                    .deadline_block
+                    .try_into()
+                    .context("deadline block overflow")?,
+                end_timestamp: event.end_timestamp,
+                end_block: event.end_block.try_into().context("end block overflow")?,
+                outcome: event.outcome,
+            },
         )
         .await?;
 

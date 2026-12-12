@@ -50,23 +50,27 @@ ON CONFLICT (auction_id, solver, solution_uid) DO NOTHING
     Ok(())
 }
 
+/// Fields for [`upsert`]. End columns are required because that write always
+/// stores an outcome.
+#[derive(Clone, Debug)]
+pub struct Upsert {
+    pub auction_id: AuctionId,
+    pub solver: Address,
+    pub solution_uid: i64,
+    pub start_timestamp: DateTime<Utc>,
+    pub start_block: i64,
+    pub deadline_block: i64,
+    pub end_timestamp: DateTime<Utc>,
+    pub end_block: i64,
+    pub outcome: String,
+}
+
 /// Writes the end of a settlement execution. Implemented as an upsert so the
 /// write is order independent with respect to [`insert`]: if the started
 /// insert has not committed yet (or failed entirely) this creates the row
 /// with the start fields, otherwise it only fills in the end fields.
 #[instrument(skip_all)]
-pub async fn upsert(
-    ex: &mut PgConnection,
-    auction_id: AuctionId,
-    solver: Address,
-    solution_uid: i64,
-    start_timestamp: DateTime<Utc>,
-    start_block: i64,
-    deadline_block: i64,
-    end_timestamp: DateTime<Utc>,
-    end_block: i64,
-    outcome: String,
-) -> Result<(), sqlx::Error> {
+pub async fn upsert(ex: &mut PgConnection, execution: &Upsert) -> Result<(), sqlx::Error> {
     const QUERY: &str = r#"
 INSERT INTO settlement_executions
     (auction_id, solver, solution_uid, start_timestamp, start_block, deadline_block,
@@ -79,15 +83,15 @@ SET end_timestamp = EXCLUDED.end_timestamp,
     ;"#;
 
     sqlx::query(QUERY)
-        .bind(auction_id)
-        .bind(solver)
-        .bind(solution_uid)
-        .bind(start_timestamp)
-        .bind(start_block)
-        .bind(deadline_block)
-        .bind(end_timestamp)
-        .bind(end_block)
-        .bind(outcome)
+        .bind(execution.auction_id)
+        .bind(execution.solver)
+        .bind(execution.solution_uid)
+        .bind(execution.start_timestamp)
+        .bind(execution.start_block)
+        .bind(execution.deadline_block)
+        .bind(execution.end_timestamp)
+        .bind(execution.end_block)
+        .bind(&execution.outcome)
         .execute(ex)
         .await?;
 
@@ -212,29 +216,33 @@ mod tests {
         let failure_outcome = "failure".to_string();
         upsert(
             &mut db,
-            auction_id,
-            solver_a,
-            1,
-            start_timestamp,
-            start_block,
-            deadline_block,
-            end_timestamp_a,
-            end_block_a,
-            success_outcome.clone(),
+            &Upsert {
+                auction_id,
+                solver: solver_a,
+                solution_uid: 1,
+                start_timestamp,
+                start_block,
+                deadline_block,
+                end_timestamp: end_timestamp_a,
+                end_block: end_block_a,
+                outcome: success_outcome.clone(),
+            },
         )
         .await
         .unwrap();
         upsert(
             &mut db,
-            auction_id,
-            solver_a,
-            2,
-            start_timestamp,
-            start_block,
-            deadline_block,
-            end_timestamp_a,
-            end_block_a,
-            failure_outcome.clone(),
+            &Upsert {
+                auction_id,
+                solver: solver_a,
+                solution_uid: 2,
+                start_timestamp,
+                start_block,
+                deadline_block,
+                end_timestamp: end_timestamp_a,
+                end_block: end_block_a,
+                outcome: failure_outcome.clone(),
+            },
         )
         .await
         .unwrap();
@@ -243,15 +251,17 @@ mod tests {
         let end_block_b = 10;
         upsert(
             &mut db,
-            auction_id,
-            solver_b,
-            1,
-            start_timestamp,
-            start_block,
-            deadline_block,
-            end_timestamp_b,
-            end_block_b,
-            success_outcome.clone(),
+            &Upsert {
+                auction_id,
+                solver: solver_b,
+                solution_uid: 1,
+                start_timestamp,
+                start_block,
+                deadline_block,
+                end_timestamp: end_timestamp_b,
+                end_block: end_block_b,
+                outcome: success_outcome.clone(),
+            },
         )
         .await
         .unwrap();
